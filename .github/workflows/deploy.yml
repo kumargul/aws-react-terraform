@@ -1,0 +1,46 @@
+# Github Actions workflow to build and upload to S3 and invalidate CloudFront
+name: Deploy React App to AWS
+
+
+on:
+  push:
+    branches: ["main"]
+
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+
+      - name: Install
+        run: npm ci
+
+
+      - name: Build
+        run: npm run build
+
+
+      - name: Sync to S3
+        env:
+          AWS_REGION: ${var.aws_region}
+        run: |
+          aws s3 sync build/ s3://${local.s3_bucket_name} --delete --region $AWS_REGION
+          # Note: set secrets.AWS_ACCESS_KEY_ID and secrets.AWS_SECRET_ACCESS_KEY in GitHub
+
+
+      - name: Invalidate CloudFront
+        env:
+          AWS_REGION: us-east-1
+        run: |
+          aws cloudfront create-invalidation --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} --paths "/*"
